@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -68,6 +69,8 @@ class FloatingIconService : Service() {
     private var panelParams: WindowManager.LayoutParams? = null
     private var panelShown = false
     private var panelCompose: ComposePanel? = null
+    private var panelX: Int? = null
+    private var panelY: Int? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -134,12 +137,14 @@ class FloatingIconService : Service() {
             lp.x = 0
             lp.y = 0
         } else {
-            val width = minOf((dm.widthPixels * 0.86f).toInt(), dp(340))
-            val height = minOf((dm.heightPixels * 0.50f).toInt(), dp(440))
+            val width = minOf(dp(280), (dm.widthPixels - dp(24)).coerceAtLeast(0))
+            val height = minOf(dp(340), (dm.heightPixels - dp(40)).coerceAtLeast(0))
             lp.width = width
             lp.height = height
-            lp.x = ((dm.widthPixels - width) / 2).coerceAtLeast(0)
-            lp.y = (dm.heightPixels * 0.14f).toInt()
+            val maxX = (dm.widthPixels - width).coerceAtLeast(0)
+            val maxY = (dm.heightPixels - height).coerceAtLeast(0)
+            lp.x = (panelX ?: (maxX / 2)).coerceIn(0, maxX)
+            lp.y = (panelY ?: (maxY / 2)).coerceIn(0, maxY)
         }
         lp.gravity = Gravity.TOP or Gravity.START
     }
@@ -640,6 +645,22 @@ class FloatingIconService : Service() {
             panelShown = true
             OverlayState.panelAttachedToWindow = true
             Session.setPanelVisible(true)
+            PanelDrag.onDrag = { dx, dy ->
+                if (!Session.ui.value.scriptPanelMaximized) {
+                    val r = panelRoot
+                    val p = panelParams
+                    if (r != null && p != null) {
+                        val dm = resources.displayMetrics
+                        val maxX = (dm.widthPixels - p.width).coerceAtLeast(0)
+                        val maxY = (dm.heightPixels - p.height).coerceAtLeast(0)
+                        p.x = (p.x + dx).toInt().coerceIn(0, maxX)
+                        p.y = (p.y + dy).toInt().coerceIn(0, maxY)
+                        panelX = p.x
+                        panelY = p.y
+                        runCatching { wm.updateViewLayout(r, p) }
+                    }
+                }
+            }
             root.post { ViewCompat.requestApplyInsets(root) }
         } else {
             OverlayState.panelAttachedToWindow = false
@@ -655,6 +676,7 @@ class FloatingIconService : Service() {
             return
         }
         panelShown = false
+        PanelDrag.onDrag = null
         OverlayState.panelAttachedToWindow = false
         Session.setPanelVisible(false)
         ball?.showProgress = false
@@ -665,6 +687,14 @@ class FloatingIconService : Service() {
         }
         panelCompose = null
         panelRoot = null
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val root = panelRoot ?: return
+        val lp = panelParams ?: return
+        applyPanelSize(lp, Session.ui.value.scriptPanelMaximized)
+        runCatching { wm.updateViewLayout(root, lp) }
     }
 
     override fun onDestroy() {

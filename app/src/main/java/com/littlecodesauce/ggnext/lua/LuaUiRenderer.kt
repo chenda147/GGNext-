@@ -287,16 +287,16 @@ private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .padding(horizontal = 10.dp, vertical = 8.dp)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
     ) {
         if (!req.message.isNullOrBlank()) {
             Text(
                 text = req.message,
                 color = Rose.TextDim,
-                fontSize = fsp(10.5f),
+                fontSize = fsp(10f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp)
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 4.dp)
             )
         }
         Column(
@@ -304,7 +304,7 @@ private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             req.items.forEachIndexed { idx, label ->
                 val selected = idx == req.selectedIndex
@@ -318,13 +318,13 @@ private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
                             borderWidth = if (selected) GgBorder.Emphasis else GgBorder.Thin
                         )
                         .clickable { LuaScriptEngine.submitDialogResult(req.requestId, idx) }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = label,
                         color = if (selected) Rose.Primary else Rose.Text,
-                        fontSize = fsp(12.8f),
+                        fontSize = fsp(12.2f),
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,

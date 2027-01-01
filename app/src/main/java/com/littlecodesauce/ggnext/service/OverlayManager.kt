@@ -19,6 +19,16 @@ object OverlayState {
     var panelAttachedToWindow: Boolean = false
 }
 
+/** 悬浮脚本面板的拖动回调，由 FloatingIconService 注入，Compose 头部调用。 */
+object PanelDrag {
+    @Volatile
+    var onDrag: ((Float, Float) -> Unit)? = null
+
+    fun dragBy(dx: Float, dy: Float) {
+        onDrag?.invoke(dx, dy)
+    }
+}
+
 object OverlayManager {
 
     var isRunning: Boolean
