@@ -318,7 +318,7 @@ private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
                             borderWidth = if (selected) GgBorder.Emphasis else GgBorder.Thin
                         )
                         .clickable { LuaScriptEngine.submitDialogResult(req.requestId, idx) }
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 9.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
@@ -350,9 +350,9 @@ private fun LuaChoiceDialog(req: LuaDialogRequest.Choice) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 380.dp)
+                .heightIn(max = 200.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(GgSpacing.Xs)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             req.items.forEachIndexed { idx, label ->
                 val isSelected = idx == req.selectedIndex
@@ -372,7 +372,7 @@ private fun LuaChoiceDialog(req: LuaDialogRequest.Choice) {
                     Text(
                         text = label,
                         color = if (isSelected) Rose.Primary else Rose.Text,
-                        fontSize = fsp(13.5f),
+                        fontSize = fsp(12.0f),
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         modifier = Modifier.weight(1f)
                     )
@@ -390,7 +390,7 @@ private fun LuaChoiceDialog(req: LuaDialogRequest.Choice) {
         Spacer(Modifier.height(GgSpacing.Md))
         RoseButton(
             label = "取消",
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth().height(38.dp)
         ) { LuaScriptEngine.submitDialogResult(req.requestId, null) }
     }
 }
@@ -409,9 +409,9 @@ private fun LuaMultiChoiceDialog(req: LuaDialogRequest.MultiChoice) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 360.dp)
+                .heightIn(max = 190.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(GgSpacing.Xs)
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             req.items.forEachIndexed { idx, label ->
                 val checked = selected.getOrElse(idx) { false }
@@ -452,12 +452,12 @@ private fun LuaMultiChoiceDialog(req: LuaDialogRequest.MultiChoice) {
         ) {
             RoseButton(
                 label = "取消",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { LuaScriptEngine.submitDialogResult(req.requestId, null) }
             RoseButton(
                 label = "确定",
                 filled = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) {
                 val chosen = selected.mapIndexedNotNull { i, b -> if (b) i else null }.toSet()
                 LuaScriptEngine.submitDialogResult(req.requestId, chosen)
@@ -488,15 +488,15 @@ private fun LuaPromptDialog(req: LuaDialogRequest.Prompt) {
     }
 
     NextSheetCard(
-        title = "脚本参数输入",
+        title = "脚本参数",
         onDismiss = { LuaScriptEngine.submitDialogResult(req.requestId, null) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(max = 380.dp)
+                .heightIn(max = 190.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(GgSpacing.Md)
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             req.fields.forEachIndexed { idx, field ->
                 when (field.type) {
@@ -594,12 +594,12 @@ private fun LuaPromptDialog(req: LuaDialogRequest.Prompt) {
         ) {
             RoseButton(
                 label = "取消",
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) { LuaScriptEngine.submitDialogResult(req.requestId, null) }
             RoseButton(
                 label = "确定",
                 filled = true,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).height(38.dp)
             ) {
                 val out = req.fields.mapIndexed { idx, field ->
                     when (field.type) {

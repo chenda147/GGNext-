@@ -137,8 +137,8 @@ class FloatingIconService : Service() {
             lp.x = 0
             lp.y = 0
         } else {
-            val width = minOf(dp(280), (dm.widthPixels - dp(24)).coerceAtLeast(0))
-            val height = minOf(dp(340), (dm.heightPixels - dp(40)).coerceAtLeast(0))
+            val width = minOf(dp(210), (dm.widthPixels - dp(16)).coerceAtLeast(0))
+            val height = minOf(dp(280), (dm.heightPixels - dp(28)).coerceAtLeast(0))
             lp.width = width
             lp.height = height
             val maxX = (dm.widthPixels - width).coerceAtLeast(0)

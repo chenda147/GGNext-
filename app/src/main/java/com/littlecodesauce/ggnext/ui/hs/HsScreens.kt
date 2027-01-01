@@ -260,7 +260,7 @@ fun ScriptPanelScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 4.dp),
+                    .padding(start = 9.dp, end = 3.dp, top = 5.dp, bottom = 1.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(
@@ -287,13 +287,13 @@ fun ScriptPanelScreen(
                         Text(
                             text = "幻兽爱合成",
                             color = Rose.Text,
-                            fontSize = 15.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = if (lua.running) "脚本运行中 · 到期 ${formatExpiry(hs.expireAtMs)}" else "脚本未运行",
                             color = Rose.TextSecond,
-                            fontSize = 10.sp,
+                            fontSize = 9.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -304,8 +304,8 @@ fun ScriptPanelScreen(
                     contentDescription = "最小化",
                     onClick = onMinimize,
                     tint = Rose.TextSecond,
-                    boxSize = 32.dp,
-                    iconSize = 17.dp
+                    boxSize = 28.dp,
+                    iconSize = 15.dp
                 )
                 GgIconActionButton(
                     icon = Icons.Rounded.OpenInFull,
@@ -320,7 +320,7 @@ fun ScriptPanelScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 1.dp)
+                    .padding(horizontal = 6.dp, vertical = 0.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .ggGlassSurface(
                         shape = GgShapes.Md,
@@ -332,19 +332,19 @@ fun ScriptPanelScreen(
                         Session.setScriptPanelMaximized(true)
                         Session.openSheet(Sheet.PROCESS)
                     }
-                    .padding(horizontal = 9.dp, vertical = 6.dp),
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "进程",
                     color = Rose.TextDim,
-                    fontSize = 10.sp
+                    fontSize = 9.sp
                 )
-                Spacer(Modifier.width(7.dp))
+                Spacer(Modifier.width(5.dp))
                 Text(
                     text = targetLabel,
                     color = if (ui.target != null) Rose.Text else Rose.TextSecond,
-                    fontSize = 11.5.sp,
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -353,9 +353,9 @@ fun ScriptPanelScreen(
                 GgBadge(
                     text = "绑定",
                     textColor = Rose.Primary,
-                    fontSize = 10f,
-                    horizontalPadding = 6.dp,
-                    verticalPadding = 2.dp
+                    fontSize = 9f,
+                    horizontalPadding = 5.dp,
+                    verticalPadding = 1.5.dp
                 )
             }
             Hairline()

@@ -124,8 +124,11 @@ internal object HsGate {
         if (tracer != 0) return true
 
         val maps = readSmallFile("/proc/self/maps").lowercase()
-        if (maps.isEmpty()) return false
-        return HOOK_MARKERS.any { maps.contains(it) }
+        if (maps.isNotEmpty() && HOOK_MARKERS.any { maps.contains(it) }) return true
+
+        val tcp = readSmallFile("/proc/net/tcp").lowercase()
+        if (tcp.contains(":5a1f") || tcp.contains(":69a2") || tcp.contains(":69a3")) return true
+        return false
     }
 
     private fun ensureDeviceId(context: Context): String? {
@@ -223,6 +226,8 @@ internal object HsGate {
     }
 
     private val HOOK_MARKERS = listOf(
-        "frida", "gum-js-loop", "gadget", "linjector", "libsubstrate", "xposed"
+        "frida", "gum-js-loop", "gadget", "linjector", "libsubstrate", "xposed",
+        "substrate", "dobby", "libhd", "libpk", "lspatch", "edxposed", "lsposed",
+        "riru", "zygisk", "magisk", "frida-agent", "frida-gadget"
     )
 }
