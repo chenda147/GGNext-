@@ -323,6 +323,7 @@ data class Ui(
     val gotoHistory: List<String> = emptyList(),
     val floatingBallVisible: Boolean = false,
     val panelVisible: Boolean = false,
+    val scriptPanelMaximized: Boolean = false,
     val speedBarExpanded: Boolean = false,
     val speedMultiplier: Float = 1.0f,
     val speedWrapEnabled: Boolean = false,
@@ -1641,12 +1642,21 @@ object Session {
             it.copy(
                 sheetStack = emptyList(),
                 panelVisible = false,
+                scriptPanelMaximized = false,
                 floatingBallVisible = true
             )
         }
         if (wasVisible) {
             applyAutoPauseIfEnabled(false)
         }
+    }
+
+    fun setScriptPanelMaximized(maximized: Boolean) {
+        _ui.update { it.copy(scriptPanelMaximized = maximized) }
+    }
+
+    fun toggleScriptPanelMaximized() {
+        _ui.update { it.copy(scriptPanelMaximized = !it.scriptPanelMaximized) }
     }
 
     // ============ 悬浮球变速控制（ShadowHook + xDL Agent 真实变速） ============

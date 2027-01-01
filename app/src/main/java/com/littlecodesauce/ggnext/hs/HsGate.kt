@@ -13,7 +13,6 @@ import java.io.File
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
-import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * 卡密 / 云脚本入口与运行时防护。
@@ -21,10 +20,10 @@ import java.util.concurrent.atomic.AtomicBoolean
  * 启动顺序：
  * 1. 校验 APK 签名（必须为 hsahc 证书，保证与游戏共享 UID 的签名一致）；
  * 2. 反调试 / 反 Frida / 反 Xposed 检测；
- * 3. 准备设备 ID（优先沿用 /sdcard/.hsahc_dev，避免服务端触发设备上限）；
+ * 3. 准备设备 ID（优先沿用 /sdcard/.hsahc_dev，避免触发设备上限）；
  * 4. 还原内置混淆 loader 并交给 GGNext 原生 Lua 5.5.1 引擎执行。
  *
- * loader 自身完成：gg.prompt 输入卡密 -> RSA-OAEP -> /api/v1/activate ->
+ * loader 自身完成：卡密 -> RSA-OAEP -> /api/v1/activate ->
  * HKDF/ChaCha20 -> /api/v1/script 拉取密文 -> HMAC/SHA-256 校验 -> load 执行。
  */
 internal object HsGate {
@@ -32,32 +31,63 @@ internal object HsGate {
     private const val CERT_SHA256 =
         "0dca759cee9a60d9bf4d6b4f29e178f426a9fcd542cda638567bc05f4b4d9b71"
     private const val DEVICE_ID_NAME = ".hsahc_dev"
-    private val started = AtomicBoolean(false)
 
-    fun start(context: Context) {
-        if (!started.compareAndSet(false, true)) return
+    fun start(context: Context): Boolean {
+        val key = HsSession.state.value.cardKey
+        return startWithKey(context, key)
+    }
 
+    fun autoStart(context: Context): Boolean {
+        val st = HsSession.state.value
+        if (!st.loggedIn || st.cardKey.isBlank()) return false
+        return startWithKey(context, st.cardKey)
+    }
+
+    fun startWithKey(context: Context, key: String): Boolean {
+        if (LuaScriptEngine.isRunning()) {
+            HsSession.setError("脚本引擎正忙，请稍后重试")
+            return false
+        }
+        val cleanKey = key.trim()
+        if (cleanKey.length < 24) {
+            HsSession.setError("请输入完整卡密")
+            return false
+        }
         if (!verifySignature(context)) {
             deny(context, "签名校验失败")
-            return
+            return false
         }
         if (isHooked()) {
             deny(context, "检测到调试环境")
-            return
+            return false
         }
 
         val devId = ensureDeviceId(context)
         if (devId.isNullOrBlank()) {
-            deny(context, "设备标识初始化失败")
-            return
+            HsSession.setError("设备标识初始化失败")
+            return false
         }
 
         val filesDir = context.filesDir.absolutePath
-        val source = "SHELL_FILES_DIR = " + luaLongString(filesDir) + "\n" + HsLoaderData.decode()
-        if (!LuaScriptEngine.runScriptSource(source, "hs_loader.lua")) {
-            // 已有脚本占用引擎时允许下次重新拉起
-            started.set(false)
+        val metaPath = File(context.filesDir, ".hsahc_meta.json").absolutePath
+        val errorPath = File(context.filesDir, ".hsahc_error.json").absolutePath
+        runCatching { File(errorPath).writeText("") }
+
+        HsSession.setVerifying(true)
+        val source = buildString {
+            append("HS_CARD_KEY = ").append(luaLongString(cleanKey)).append('\n')
+            append("HS_META_FILE = ").append(luaLongString(metaPath)).append('\n')
+            append("HS_ERROR_FILE = ").append(luaLongString(errorPath)).append('\n')
+            append("SHELL_FILES_DIR = ").append(luaLongString(filesDir)).append('\n')
+            append(HsLoaderData.decode())
         }
+
+        val ok = LuaScriptEngine.runScriptSource(source, "hs_loader.lua")
+        if (!ok) {
+            HsSession.setError("脚本引擎启动失败")
+            HsSession.setVerifying(false)
+        }
+        return ok
     }
 
     /** 供网络请求等关键路径二次校验运行环境。 */

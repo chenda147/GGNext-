@@ -125,6 +125,51 @@ class FloatingIconService : Service() {
         }
     }
 
+    /** 紧凑悬浮窗：只覆盖屏幕一部分，其余区域仍可操作游戏；最大化时铺满全屏。 */
+    private fun applyPanelSize(lp: WindowManager.LayoutParams, maximized: Boolean) {
+        val dm = resources.displayMetrics
+        if (maximized) {
+            lp.width = WindowManager.LayoutParams.MATCH_PARENT
+            lp.height = WindowManager.LayoutParams.MATCH_PARENT
+            lp.x = 0
+            lp.y = 0
+        } else {
+            val width = minOf((dm.widthPixels * 0.94f).toInt(), dp(420))
+            val height = minOf((dm.heightPixels * 0.62f).toInt(), dp(560))
+            lp.width = width
+            lp.height = height
+            lp.x = ((dm.widthPixels - width) / 2).coerceAtLeast(0)
+            lp.y = (dm.heightPixels * 0.12f).toInt()
+        }
+        lp.gravity = Gravity.TOP or Gravity.START
+    }
+
+    private fun buildPanelLayoutParams(): WindowManager.LayoutParams {
+        val curMetrics = Session.ui.value.metrics
+        val lp = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            overlayType(),
+            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            dimAmount = 0f
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                fitInsetsTypes = android.view.WindowInsets.Type.statusBars() or
+                    android.view.WindowInsets.Type.displayCutout()
+            }
+            @Suppress("DEPRECATION")
+            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+            applyPanelWindowBlur(this, curMetrics.glassEnabled, curMetrics.glassBlur)
+        }
+        applyPanelSize(lp, Session.ui.value.scriptPanelMaximized)
+        return lp
+    }
+
     private fun observeSessionState() {
         serviceScope.launch {
             Session.ui
@@ -140,6 +185,17 @@ class FloatingIconService : Service() {
                     if (!visible) {
                         refreshBallWindowLayout()
                     }
+                }
+        }
+        serviceScope.launch {
+            Session.ui
+                .map { it.scriptPanelMaximized }
+                .distinctUntilChanged()
+                .collect { maximized ->
+                    val root = panelRoot ?: return@collect
+                    val lp = panelParams ?: return@collect
+                    applyPanelSize(lp, maximized)
+                    runCatching { wm.updateViewLayout(root, lp) }
                 }
         }
         serviceScope.launch {
@@ -566,27 +622,7 @@ class FloatingIconService : Service() {
             insets
         }
 
-        val curMetrics = Session.ui.value.metrics
-        val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            overlayType(),
-            WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
-            PixelFormat.TRANSLUCENT
-        ).apply {
-            gravity = Gravity.TOP or Gravity.START
-            dimAmount = 0f
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                fitInsetsTypes = android.view.WindowInsets.Type.statusBars() or
-                    android.view.WindowInsets.Type.displayCutout()
-            }
-            @Suppress("DEPRECATION")
-            softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
-            applyPanelWindowBlur(this, curMetrics.glassEnabled, curMetrics.glassBlur)
-        }
+        val lp = buildPanelLayoutParams()
 
         val added = runCatching { wm.addView(root, lp) }
             .onFailure { e ->

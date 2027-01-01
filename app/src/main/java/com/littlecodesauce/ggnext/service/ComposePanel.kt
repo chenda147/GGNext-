@@ -1,6 +1,9 @@
 package com.littlecodesauce.ggnext.service
 
 import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
 import androidx.activity.OnBackPressedDispatcher
@@ -24,10 +27,14 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import com.littlecodesauce.ggnext.MainActivity
 import com.littlecodesauce.ggnext.R
 import com.littlecodesauce.ggnext.core.Session
 import com.littlecodesauce.ggnext.core.Sheet
-import com.littlecodesauce.ggnext.ui.PanelScreen
+import com.littlecodesauce.ggnext.hs.HsGate
+import com.littlecodesauce.ggnext.hs.HsSession
+import com.littlecodesauce.ggnext.lua.LuaScriptEngine
+import com.littlecodesauce.ggnext.ui.hs.ScriptPanelScreen
 import com.littlecodesauce.ggnext.ui.theme.GgNextTheme
 
 /**
@@ -61,7 +68,7 @@ class ComposePanel(
         runCatching { savedStateController.performRestore(null) }
         lifecycleRegistry.currentState = Lifecycle.State.CREATED
 
-        // 将四个 ViewTreeOwner 挂载在窗口根容器 parent 上，确保 WindowRecomposer 在 rootView 上能找到 LifecycleOwner
+        // 将四个 ViewTreeOwner 挂载在窗口根容器 parent 上，确保 WindowRecomposer 在 rootView 上都能找到 LifecycleOwner
         parent.setViewTreeLifecycleOwner(this@ComposePanel)
         parent.setViewTreeViewModelStoreOwner(this@ComposePanel)
         parent.setViewTreeSavedStateRegistryOwner(this@ComposePanel)
@@ -96,15 +103,43 @@ class ComposePanel(
     private fun PanelContent() {
         GgNextTheme {
             val ui by Session.ui.collectAsStateWithLifecycle()
-            PanelScreen(
+            ScriptPanelScreen(
                 ui = ui,
-                onNav = Session::selectTab,
-                onMenu = { Session.openSheet(Sheet.TOOLBAR_ORDER) },
+                compact = true,
                 onMinimize = {
                     Session.minimize()
                     onClose()
                 },
-                compact = true
+                onStart = {
+                    val hs = HsSession.state.value
+                    if (hs.loggedIn && hs.cardKey.isNotBlank()) {
+                        HsGate.startWithKey(baseContext, hs.cardKey)
+                    }
+                },
+                onStop = { LuaScriptEngine.stopScript() },
+                onRestart = {
+                    val key = HsSession.state.value.cardKey
+                    if (key.isNotBlank()) {
+                        LuaScriptEngine.stopScript()
+                        Handler(Looper.getMainLooper()).postDelayed({
+                            if (!LuaScriptEngine.isRunning()) {
+                                HsGate.startWithKey(baseContext, key)
+                            }
+                        }, 700)
+                    }
+                },
+                onChangeKey = {
+                    LuaScriptEngine.stopScript()
+                    OverlayManager.stop(baseContext)
+                    Session.setPanelVisible(false)
+                    HsSession.clearLogin()
+                    runCatching {
+                        val intent = Intent(baseContext, MainActivity::class.java).apply {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                        }
+                        baseContext.startActivity(intent)
+                    }
+                }
             )
         }
     }

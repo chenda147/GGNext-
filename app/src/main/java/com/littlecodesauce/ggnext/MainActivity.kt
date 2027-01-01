@@ -14,6 +14,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -33,7 +34,6 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
-import androidx.compose.ui.graphics.Color
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,7 +45,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
@@ -54,40 +57,37 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.littlecodesauce.ggnext.hs.HsGate
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.filter
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import com.littlecodesauce.ggnext.core.Session
-import com.littlecodesauce.ggnext.core.Sheet
 import com.littlecodesauce.ggnext.core.Ui
+import com.littlecodesauce.ggnext.data.AppIconCache
+import com.littlecodesauce.ggnext.hs.HsGate
+import com.littlecodesauce.ggnext.hs.HsSession
+import com.littlecodesauce.ggnext.lua.LuaScriptEngine
 import com.littlecodesauce.ggnext.service.OverlayManager
 import com.littlecodesauce.ggnext.service.OverlayState
-import androidx.compose.foundation.Image
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
-import com.littlecodesauce.ggnext.data.AppIconCache
-import com.littlecodesauce.ggnext.ui.PanelScreen
 import com.littlecodesauce.ggnext.ui.ToastBubble
 import com.littlecodesauce.ggnext.ui.components.clickableLongPress
 import com.littlecodesauce.ggnext.ui.components.ggGlassSurface
-import com.littlecodesauce.ggnext.ui.home.DisclaimerDialog
-import com.littlecodesauce.ggnext.ui.home.HomeScreen
-import com.littlecodesauce.ggnext.ui.sheet.SheetHost
+import com.littlecodesauce.ggnext.ui.hs.HsHomeScreen
+import com.littlecodesauce.ggnext.ui.hs.HsLoginScreen
+import com.littlecodesauce.ggnext.ui.hs.ScriptPanelScreen
 import com.littlecodesauce.ggnext.ui.theme.DarkMode
 import com.littlecodesauce.ggnext.ui.theme.GgNextTheme
 import com.littlecodesauce.ggnext.ui.theme.Motion
 import com.littlecodesauce.ggnext.ui.theme.Rose
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
-import kotlin.system.exitProcess
 
 /**
- * 主 Activity：
- * - 默认进入软件自身主页（包含启动悬浮球按钮与软件自身设置页：语言、主题、关于等）
- * - 点击悬浮球展开修改器界面 (PanelScreen) 时隐藏悬浮球；最小化收起面板后恢复显示悬浮球
- * - 长按悬浮球可展开原版 GG 风格的左右加减速变速条（`<<` `[G]` `>>` + 倍率显示）
+ * 极简客户端主界面：
+ * - 未登录：只显示卡密输入；
+ * - 已登录：显示到期时间、脚本状态、启动/重新加载/更换卡密；
+ * - 悬浮球展开：直接进入脚本功能页，可最小化到悬浮球或最大化到全屏。
  */
 class MainActivity : ComponentActivity() {
 
@@ -108,14 +108,17 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         Session.init(application)
+        HsSession.init(application)
 
-        // 启动即进入卡密/云脚本流程：等设置水合完成后由 HsGate 直接拉起内置 loader
         lifecycleScope.launch {
             Session.ui.filter { it.settingsLoaded }.first()
-            withContext(Dispatchers.IO) { HsGate.start(applicationContext) }
+            HsSession.startWatcher(applicationContext)
+            if (HsSession.state.value.loggedIn && !LuaScriptEngine.isRunning()) {
+                withContext(Dispatchers.IO) { HsGate.autoStart(applicationContext) }
+            }
         }
 
-        if (intent?.getBooleanExtra(EXTRA_PANEL, false) == true && Session.ui.value.disclaimerAccepted) {
+        if (intent?.getBooleanExtra(EXTRA_PANEL, false) == true && HsSession.state.value.loggedIn) {
             Session.setFloatingBallVisible(true)
             Session.setPanelVisible(true)
         }
@@ -123,6 +126,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             GgNextTheme {
                 val ui by Session.ui.collectAsStateWithLifecycle()
+                val hs by HsSession.state.collectAsStateWithLifecycle()
+                val lua by LuaScriptEngine.state.collectAsStateWithLifecycle()
                 val toast by Session.toastState.collectAsStateWithLifecycle()
                 val systemDark = isSystemInDarkTheme()
                 val isDark = when (ui.darkMode) {
@@ -150,44 +155,58 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                Box(Modifier.fillMaxSize()) {
-                    HomeScreen(
-                        ui = ui,
-                        onStartOverlay = {
-                            if (ui.disclaimerAccepted) {
-                                OverlayManager.start(applicationContext)
-                            }
-                        },
-                        onStopOverlay = {
-                            OverlayManager.stop(applicationContext)
-                        }
-                    )
+                LaunchedEffect(hs.loggedIn, hs.activationTick) {
+                    if (hs.loggedIn) {
+                        OverlayManager.start(applicationContext)
+                    }
+                }
 
-                    val showInActivityPanel = ui.panelVisible && !OverlayState.panelAttachedToWindow && ui.disclaimerAccepted
-                    AnimatedVisibility(
-                        visible = showInActivityPanel,
-                        enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.94f),
-                        exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.96f),
-                        modifier = Modifier.fillMaxSize().zIndex(10f)
-                    ) {
-                        PanelScreen(
-                            ui = ui,
-                            onNav = Session::selectTab,
-                            onMenu = { Session.openSheet(Sheet.TOOLBAR_ORDER) },
-                            onMinimize = {
-                                Session.minimize()
+                Box(Modifier.fillMaxSize()) {
+                    if (!hs.loggedIn) {
+                        HsLoginScreen(
+                            hs = hs,
+                            onLogin = { key -> loginWithKey(key) },
+                            onRetry = {
+                                val key = HsSession.state.value.cardKey
+                                if (key.isNotBlank()) HsGate.startWithKey(applicationContext, key)
                             }
+                        )
+                    } else {
+                        HsHomeScreen(
+                            hs = hs,
+                            onOpenPanel = {
+                                Session.setPanelVisible(true)
+                                if (!OverlayState.running) OverlayManager.start(applicationContext)
+                            },
+                            onRestart = { restartScript() },
+                            onChangeKey = { changeCard() }
                         )
                     }
 
-                    if (!showInActivityPanel) {
-                        SheetHost(ui)
-                        toast?.let { msg ->
-                            ToastBubble(msg) { Session.consumeToast() }
-                        }
+                    val showInActivityPanel =
+                        ui.panelVisible && !OverlayState.panelAttachedToWindow && hs.loggedIn
+                    AnimatedVisibility(
+                        visible = showInActivityPanel,
+                        enter = fadeIn(tween(180)) + scaleIn(tween(180), initialScale = 0.96f),
+                        exit = fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 0.97f),
+                        modifier = Modifier.fillMaxSize().zIndex(10f)
+                    ) {
+                        ScriptPanelScreen(
+                            ui = ui,
+                            compact = false,
+                            onMinimize = { Session.minimize() },
+                            onStart = { startScript() },
+                            onStop = { LuaScriptEngine.stopScript() },
+                            onRestart = { restartScript() },
+                            onChangeKey = { changeCard() }
+                        )
                     }
 
-                    val showFallbackBall = ui.disclaimerAccepted &&
+                    toast?.let { msg ->
+                        ToastBubble(msg) { Session.consumeToast() }
+                    }
+
+                    val showFallbackBall = hs.loggedIn &&
                         ui.floatingBallVisible &&
                         !ui.panelVisible &&
                         !OverlayState.ballAttachedToWindow &&
@@ -199,33 +218,58 @@ class MainActivity : ComponentActivity() {
                             onLongPress = { Session.toggleSpeedBar() }
                         )
                     }
-
-                    if (ui.settingsLoaded && !ui.disclaimerAccepted) {
-                        DisclaimerDialog(
-                            onAccept = { Session.acceptDisclaimer() },
-                            onDecline = {
-                                OverlayManager.stop(applicationContext)
-                                finishAndRemoveTask()
-                                exitProcess(0)
-                            }
-                        )
-                    }
                 }
             }
         }
     }
 
+    private fun loginWithKey(key: String) {
+        HsSession.rememberKey(key)
+        HsGate.startWithKey(applicationContext, key)
+    }
+
+    private fun startScript() {
+        val hs = HsSession.state.value
+        if (!hs.loggedIn || hs.cardKey.isBlank()) return
+        if (!LuaScriptEngine.isRunning()) {
+            HsGate.startWithKey(applicationContext, hs.cardKey)
+        }
+    }
+
+    private fun restartScript() {
+        val key = HsSession.state.value.cardKey
+        if (key.isBlank()) return
+        lifecycleScope.launch {
+            LuaScriptEngine.stopScript()
+            delay(700)
+            if (!LuaScriptEngine.isRunning()) {
+                HsGate.startWithKey(applicationContext, key)
+            }
+        }
+    }
+
+    private fun changeCard() {
+        LuaScriptEngine.stopScript()
+        OverlayManager.stop(applicationContext)
+        Session.setPanelVisible(false)
+        HsSession.clearLogin()
+    }
+
     override fun onResume() {
         super.onResume()
         val st = Session.ui.value
-        if (st.disclaimerAccepted && st.floatingBallVisible && OverlayManager.canDraw(applicationContext) && !OverlayState.running) {
+        if (HsSession.state.value.loggedIn &&
+            st.floatingBallVisible &&
+            OverlayManager.canDraw(applicationContext) &&
+            !OverlayState.running
+        ) {
             OverlayManager.start(applicationContext)
         }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (intent.getBooleanExtra(EXTRA_PANEL, false) && Session.ui.value.disclaimerAccepted) {
+        if (intent.getBooleanExtra(EXTRA_PANEL, false) && HsSession.state.value.loggedIn) {
             Session.setFloatingBallVisible(true)
             Session.setPanelVisible(true)
         }
