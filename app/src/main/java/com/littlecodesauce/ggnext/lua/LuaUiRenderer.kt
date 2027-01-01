@@ -296,7 +296,7 @@ private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
                 fontSize = fsp(10.5f),
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp, bottom = 6.dp)
+                modifier = Modifier.padding(start = 4.dp, end = 4.dp, bottom = 6.dp)
             )
         }
         Column(
