@@ -45,6 +45,7 @@ object HsSession {
     private const val KEY_RUNS = "runs_left"
 
     private var prefs: SharedPreferences? = null
+    private var appContext: Context? = null
     private val _state = MutableStateFlow(HsState())
     val state: StateFlow<HsState> = _state.asStateFlow()
 
@@ -56,6 +57,7 @@ object HsSession {
     fun init(context: Context) {
         if (prefs != null) return
         val app = context.applicationContext
+        appContext = app
         val p = app.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = p
         val key = p.getString(KEY_CARD, "").orEmpty()
@@ -78,6 +80,10 @@ object HsSession {
     fun rememberKey(key: String) {
         val clean = key.trim()
         prefs?.edit()?.putString(KEY_CARD, clean)?.apply()
+        lastError = ""
+        appContext?.let { ctx ->
+            runCatching { File(ctx.filesDir, ".hsahc_error.json").delete() }
+        }
         _state.update {
             it.copy(
                 cardKey = clean,
@@ -115,13 +121,23 @@ object HsSession {
             ?.remove(KEY_PLAN)
             ?.remove(KEY_RUNS)
             ?.apply()
+        appContext?.let { ctx ->
+            runCatching { File(ctx.filesDir, ".hsahc_meta.json").delete() }
+            runCatching { File(ctx.filesDir, ".hsahc_error.json").delete() }
+        }
         _state.value = HsState()
         lastMeta = ""
         lastError = ""
     }
 
     fun setVerifying(value: Boolean) {
-        _state.update { it.copy(verifying = value) }
+        if (value) lastError = ""
+        _state.update {
+            it.copy(
+                verifying = value,
+                error = if (value) "" else it.error
+            )
+        }
     }
 
     fun setError(message: String) {
@@ -137,6 +153,33 @@ object HsSession {
                 syncLua()
                 delay(350)
             }
+        }
+    }
+
+    private fun localizeError(code: String, fallback: String): String = when (code.uppercase()) {
+        "BAD_CARD" -> "卡密不存在，请检查后重试"
+        "REVOKED" -> "卡密已被吊销，请联系卖家"
+        "EXPIRED" -> "卡密已过期，请联系卖家续费"
+        "DEVICE_LIMIT" -> "设备数量已达上限，请联系卖家解绑"
+        "RUNS_EXHAUSTED" -> "卡密可用次数已用完"
+        "BAD_SIG" -> "会话校验失败，请重试"
+        "BAD_REQUEST" -> "请求异常，请重试"
+        "NO_SESSION" -> "会话不存在或已失效，请重试"
+        "SESSION_EXPIRED" -> "会话已过期，请重试"
+        "ALREADY_FETCHED" -> "本次会话已使用过，请重试"
+        "CLOCK_SKEW" -> "设备时间异常，请校准系统时间"
+        "REPLAY" -> "检测到重放请求"
+        "DEVICE_MISMATCH" -> "设备校验失败"
+        "BAD_JSON" -> "服务端响应异常"
+        "NO_PAYLOAD" -> "服务端未配置脚本"
+        "PAYLOAD_MISMATCH" -> "脚本校验失败，请联系卖家"
+        "BAD_RESP" -> "服务端响应异常"
+        "UNAUTHORIZED" -> "服务端拒绝访问"
+        else -> when {
+            code.startsWith("NET:", ignoreCase = true) -> "网络连接失败，请检查网络后重试"
+            code.startsWith("HTTP:", ignoreCase = true) -> "服务端返回异常（$code）"
+            fallback.isNotBlank() -> fallback
+            else -> "操作失败"
         }
     }
 
@@ -163,9 +206,9 @@ object HsSession {
                 lastError = raw
                 runCatching {
                     val obj = JSONObject(raw)
-                    val msg = obj.optString("message", "").ifBlank {
-                        obj.optString("code", "操作失败")
-                    }
+                    val code = obj.optString("code", "")
+                    val rawMsg = obj.optString("message", "")
+                    val msg = localizeError(code, rawMsg.ifBlank { code.ifBlank { "操作失败" } })
                     _state.update { it.copy(error = msg, verifying = false) }
                 }
             }

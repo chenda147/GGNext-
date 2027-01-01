@@ -310,6 +310,16 @@ fun HsHomeScreen(
                     }
                 }
 
+                if (hs.error.isNotBlank()) {
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = hs.error,
+                        color = Rose.Red,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
+                }
+
                 Spacer(Modifier.height(18.dp))
                 Hairline()
                 Spacer(Modifier.height(14.dp))
@@ -581,6 +591,16 @@ fun ScriptPanelScreen(
                             onClick = onStart
                         )
                     }
+                }
+
+                if (hs.error.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = hs.error,
+                        color = Rose.Red,
+                        fontSize = 12.sp,
+                        lineHeight = 17.sp
+                    )
                 }
 
                 Spacer(Modifier.height(12.dp))

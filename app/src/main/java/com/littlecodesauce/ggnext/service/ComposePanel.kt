@@ -49,6 +49,7 @@ class ComposePanel(
 ) : LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner, OnBackPressedDispatcherOwner {
 
     private val themedContext = ContextThemeWrapper(baseContext, R.style.Theme_GGNext)
+    private val hostContext: Context = baseContext.applicationContext
     private val lifecycleRegistry = LifecycleRegistry(this)
     private val store = ViewModelStore()
     private val savedStateController = SavedStateRegistryController.create(this)
@@ -113,7 +114,7 @@ class ComposePanel(
                 onStart = {
                     val hs = HsSession.state.value
                     if (hs.loggedIn && hs.cardKey.isNotBlank()) {
-                        HsGate.startWithKey(baseContext, hs.cardKey)
+                        HsGate.startWithKey(hostContext, hs.cardKey)
                     }
                 },
                 onStop = { LuaScriptEngine.stopScript() },
@@ -123,21 +124,21 @@ class ComposePanel(
                         LuaScriptEngine.stopScript()
                         Handler(Looper.getMainLooper()).postDelayed({
                             if (!LuaScriptEngine.isRunning()) {
-                                HsGate.startWithKey(baseContext, key)
+                                HsGate.startWithKey(hostContext, key)
                             }
                         }, 700)
                     }
                 },
                 onChangeKey = {
                     LuaScriptEngine.stopScript()
-                    OverlayManager.stop(baseContext)
+                    OverlayManager.stop(hostContext)
                     Session.setPanelVisible(false)
                     HsSession.clearLogin()
                     runCatching {
-                        val intent = Intent(baseContext, MainActivity::class.java).apply {
+                        val intent = Intent(hostContext, MainActivity::class.java).apply {
                             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
                         }
-                        baseContext.startActivity(intent)
+                        hostContext.startActivity(intent)
                     }
                 }
             )
