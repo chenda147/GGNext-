@@ -86,7 +86,7 @@ class McpServerService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, "GGNext MCP Service", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL_ID, "HS助手 MCP Service", NotificationManager.IMPORTANCE_LOW)
             )
         }
         val openIntent = PendingIntent.getActivity(
@@ -102,7 +102,7 @@ class McpServerService : Service() {
         val st = McpHttpServer.state.value
         val n: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_menu_manage)
-            .setContentTitle("GGNext MCP")
+            .setContentTitle("HS助手 MCP")
             .setContentText(st.mcpEndpointUrl)
             .setOngoing(true)
             .setContentIntent(openIntent)

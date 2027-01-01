@@ -343,7 +343,7 @@ class FloatingIconService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             nm.createNotificationChannel(
-                NotificationChannel(CHANNEL, "GGNext 悬浮窗", NotificationManager.IMPORTANCE_LOW)
+                NotificationChannel(CHANNEL, "HS助手悬浮窗", NotificationManager.IMPORTANCE_LOW)
             )
         }
         val pi = PendingIntent.getActivity(
@@ -357,7 +357,7 @@ class FloatingIconService : Service() {
             Notification.Builder(this)
         }
         val n: Notification = builder
-            .setContentTitle("GGNext 正在运行")
+            .setContentTitle("HS助手正在运行")
             .setContentText("短按悬浮球打开修改器，长按悬浮球调节变速")
             .setSmallIcon(android.R.drawable.ic_menu_manage)
             .setContentIntent(pi)
