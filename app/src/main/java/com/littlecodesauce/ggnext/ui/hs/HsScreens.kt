@@ -42,7 +42,6 @@ import com.littlecodesauce.ggnext.core.Sheet
 import com.littlecodesauce.ggnext.core.Ui
 import com.littlecodesauce.ggnext.hs.HsSession
 import com.littlecodesauce.ggnext.hs.HsState
-import com.littlecodesauce.ggnext.lua.LuaFloatingOverlayControls
 import com.littlecodesauce.ggnext.lua.LuaOverlayHost
 import com.littlecodesauce.ggnext.lua.LuaScriptEngine
 import com.littlecodesauce.ggnext.ui.components.GgBadge
@@ -347,11 +346,6 @@ fun ScriptPanelScreen(
                 LuaOverlayHost(
                     modifier = Modifier.fillMaxSize(),
                     compactChoice = true
-                )
-                LuaFloatingOverlayControls(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(10.dp)
                 )
             }
         }
