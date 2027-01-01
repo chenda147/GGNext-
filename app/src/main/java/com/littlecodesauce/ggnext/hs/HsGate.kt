@@ -126,8 +126,6 @@ internal object HsGate {
         val maps = readSmallFile("/proc/self/maps").lowercase()
         if (maps.isNotEmpty() && HOOK_MARKERS.any { maps.contains(it) }) return true
 
-        val tcp = readSmallFile("/proc/net/tcp").lowercase()
-        if (tcp.contains(":5a1f") || tcp.contains(":69a2") || tcp.contains(":69a3")) return true
         return false
     }
 

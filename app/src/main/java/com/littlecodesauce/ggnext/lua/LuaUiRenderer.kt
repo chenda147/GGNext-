@@ -101,9 +101,15 @@ fun LuaOverlayHost(modifier: Modifier = Modifier, compactChoice: Boolean = false
     val dialog = luaState.activeDialog
     val uiPanel = luaState.activeUiPanel
 
-    if (dialog is LuaDialogRequest.Choice && compactChoice) {
+    if (dialog != null && compactChoice) {
         Box(modifier.fillMaxSize()) {
-            LuaCompactChoice(dialog)
+            when (dialog) {
+                is LuaDialogRequest.Choice -> LuaCompactChoice(dialog)
+                is LuaDialogRequest.Prompt -> LuaCompactPrompt(dialog)
+                is LuaDialogRequest.MultiChoice -> LuaCompactMultiChoice(dialog)
+                is LuaDialogRequest.Alert -> LuaCompactAlert(dialog)
+                is LuaDialogRequest.NetworkConsent -> LuaNetworkConsentDialog(dialog)
+            }
         }
     }
 
@@ -126,7 +132,7 @@ fun LuaOverlayHost(modifier: Modifier = Modifier, compactChoice: Boolean = false
 
     // 2. 原版 GG 同步交互弹窗
     GgModalOverlay(
-        visible = dialog != null && !(compactChoice && dialog is LuaDialogRequest.Choice),
+        visible = dialog != null && !compactChoice,
         onDismiss = {
             when (dialog) {
                 is LuaDialogRequest.Alert -> LuaScriptEngine.submitDialogResult(dialog.requestId, 0)
@@ -142,10 +148,10 @@ fun LuaOverlayHost(modifier: Modifier = Modifier, compactChoice: Boolean = false
         dismissOnScrimClick = true
     ) {
         when (dialog) {
-            is LuaDialogRequest.Alert -> LuaAlertDialog(dialog)
+            is LuaDialogRequest.Alert -> if (!compactChoice) LuaAlertDialog(dialog)
             is LuaDialogRequest.Choice -> if (!compactChoice) LuaChoiceDialog(dialog)
-            is LuaDialogRequest.MultiChoice -> LuaMultiChoiceDialog(dialog)
-            is LuaDialogRequest.Prompt -> LuaPromptDialog(dialog)
+            is LuaDialogRequest.MultiChoice -> if (!compactChoice) LuaMultiChoiceDialog(dialog)
+            is LuaDialogRequest.Prompt -> if (!compactChoice) LuaPromptDialog(dialog)
             is LuaDialogRequest.NetworkConsent -> LuaNetworkConsentDialog(dialog)
             null -> Unit
         }
@@ -277,6 +283,151 @@ private fun LuaAlertDialog(req: LuaDialogRequest.Alert) {
                     filled = true,
                     modifier = Modifier.weight(1f)
                 ) { LuaScriptEngine.submitDialogResult(req.requestId, 1) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuaCompactPrompt(req: LuaDialogRequest.Prompt) {
+    val textStates = remember(req.requestId) {
+        mutableStateListOf<TextFieldValue>().apply { req.fields.forEach { add(TextFieldValue(it.defaultValue)) } }
+    }
+    val boolStates = remember(req.requestId) {
+        mutableStateListOf<Boolean>().apply { req.fields.forEach { add(it.defaultValue.equals("true", true) || it.defaultValue == "1") } }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            req.fields.forEachIndexed { idx, field ->
+                when (field.type) {
+                    "checkbox" -> Row(
+                        Modifier.fillMaxWidth().clickable { boolStates[idx] = !boolStates[idx] }.padding(vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(field.label, color = Rose.Text, fontSize = fsp(11.5f), modifier = Modifier.weight(1f))
+                        GgSwitch(checked = boolStates[idx], onCheckedChange = { boolStates[idx] = it })
+                    }
+                    "seekbar" -> {
+                        val v = (textStates[idx].text.toFloatOrNull() ?: field.seekMin.toFloat())
+                            .coerceIn(field.seekMin.toFloat(), field.seekMax.toFloat())
+                        Column(Modifier.fillMaxWidth()) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Text(field.label, color = Rose.TextSecond, fontSize = fsp(11f), modifier = Modifier.weight(1f))
+                                Text(String.format(Locale.US, "%.1f", v), color = Rose.Primary, fontSize = fsp(11f))
+                            }
+                            WavySlider(
+                                value = v,
+                                onValueChange = { textStates[idx] = TextFieldValue(it.toString()) },
+                                valueRange = field.seekMin.toFloat()..field.seekMax.toFloat().coerceAtLeast(field.seekMin.toFloat() + 1f),
+                                activeColor = Rose.Primary,
+                                inactiveColor = Rose.CardHigh
+                            )
+                        }
+                    }
+                    else -> Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(field.label, color = Rose.TextSecond, fontSize = fsp(10.5f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        GgInputBox(height = 40.dp) {
+                            GgTextField(
+                                value = textStates[idx],
+                                onValueChange = { textStates[idx] = it },
+                                placeholder = field.defaultValue,
+                                suppressSystemKeyboard = false,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoseButton(label = "取消", modifier = Modifier.weight(1f).height(36.dp)) {
+                LuaScriptEngine.submitDialogResult(req.requestId, null)
+            }
+            RoseButton(label = "确定", filled = true, modifier = Modifier.weight(1f).height(36.dp)) {
+                val out = req.fields.mapIndexed { idx, field ->
+                    when (field.type) {
+                        "checkbox" -> boolStates[idx]
+                        "seekbar" -> textStates[idx].text.ifBlank { field.seekMin.toString() }
+                        else -> textStates[idx].text
+                    }
+                }
+                LuaScriptEngine.submitDialogResult(req.requestId, out)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuaCompactMultiChoice(req: LuaDialogRequest.MultiChoice) {
+    val selected = remember(req.requestId) {
+        mutableStateListOf<Boolean>().apply { req.items.indices.forEach { add(it in req.initialSelection) } }
+    }
+    Column(Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 6.dp)) {
+        if (!req.message.isNullOrBlank()) {
+            Text(req.message, color = Rose.TextDim, fontSize = fsp(10f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Spacer(Modifier.height(4.dp))
+        }
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            req.items.forEachIndexed { idx, label ->
+                val checked = selected.getOrElse(idx) { false }
+                Row(
+                    Modifier.fillMaxWidth().clickable { selected[idx] = !checked }.padding(horizontal = 4.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Icon(
+                        imageVector = if (checked) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank,
+                        contentDescription = null,
+                        tint = if (checked) Rose.Primary else Rose.TextSecond,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Text(label, color = if (checked) Rose.Text else Rose.TextSecond, fontSize = fsp(11.2f), maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+        Spacer(Modifier.height(5.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            RoseButton(label = "取消", modifier = Modifier.weight(1f).height(36.dp)) {
+                LuaScriptEngine.submitDialogResult(req.requestId, null)
+            }
+            RoseButton(label = "确定", filled = true, modifier = Modifier.weight(1f).height(36.dp)) {
+                LuaScriptEngine.submitDialogResult(req.requestId, selected.mapIndexedNotNull { i, b -> if (b) i else null }.toSet())
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuaCompactAlert(req: LuaDialogRequest.Alert) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Text(
+            req.text,
+            color = Rose.Text,
+            fontSize = fsp(11.8f),
+            lineHeight = fsp(16f),
+            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
+        )
+        Spacer(Modifier.height(6.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (req.negative != null) {
+                RoseButton(req.negative, modifier = Modifier.weight(1f).height(36.dp)) {
+                    LuaScriptEngine.submitDialogResult(req.requestId, 1)
+                }
+            }
+            if (req.neutral != null) {
+                RoseButton(req.neutral, modifier = Modifier.weight(1f).height(36.dp)) {
+                    LuaScriptEngine.submitDialogResult(req.requestId, 2)
+                }
+            }
+            RoseButton(req.positive.ifBlank { "确定" }, filled = true, modifier = Modifier.weight(1f).height(36.dp)) {
+                LuaScriptEngine.submitDialogResult(req.requestId, 0)
             }
         }
     }
