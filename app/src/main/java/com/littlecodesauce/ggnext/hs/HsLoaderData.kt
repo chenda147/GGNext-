@@ -345,7 +345,7 @@ internal object HsLoaderData {
         "NiY0WAJyAx9kKmR1FxMSRT1hGSIIdU8dIzgxdB9HD0I2JxByDHMNEGc7Nm5UEY6SyOeY3o6wkpm/+6um5hFGA3YvTT0YYFEYZTlsfw5BTwF4Ld7zxfGN6yl3" +
         "ZH8SV08NPWFdX2E="
 
-: String {
+    fun decode(): String {
         val raw = Base64.decode(B64, Base64.NO_WRAP)
         val out = ByteArray(raw.size)
         for (i in raw.indices) {
