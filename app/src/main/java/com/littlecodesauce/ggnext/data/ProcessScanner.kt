@@ -158,8 +158,8 @@ object ProcessScanner {
         val ppidByPid = HashMap<Int, Int>()
         val procIdentityByPid = HashMap<Int, String>()
 
-        // 1. Root 模式下通过 su 获取全系统真实运行中的 Android 应用进程
-        if (mode == WorkMode.ROOT && Shell.hasRoot()) {
+        // 1. 有 Root 权限就始终用 Root 扫描全系统进程；不依赖 sharedUserId 或已保存的免 Root 选项
+        if (Shell.hasRoot()) {
             scanViaRootProc(context, pm, pkgMap, uidMap, appIdMap, myPid, out, ppidByPid, procIdentityByPid)
         }
 
@@ -646,6 +646,11 @@ object ProcessScanner {
 
         val x64 = detectProcess64Bit(pid, appInfo)
 
+        // 幻兽爱合成各渠道包统一按用户应用展示，避免渠道前缀导致在“用户”筛选下被隐藏
+        val isTargetGame = resolvedPkg.startsWith("com.lta.hsahc.", ignoreCase = true) ||
+            baseLabel.contains("幻兽爱合成") || cleanCmd.contains("幻兽爱合成")
+        val visibleAsUserApp = if (isTargetGame) false else isSystemApp
+
         val resolvedUid = if (uid >= 0) uid else (appInfo?.uid ?: 0)
         ppidByPid[pid] = ppid
         procIdentityByPid[pid] = "$resolvedUid|$resolvedPkg|$cleanCmd"
@@ -658,7 +663,7 @@ object ProcessScanner {
             uid = resolvedUid,
             sizeBytes = rssKb * 1024L,
             running = true,
-            system = isSystemApp,
+            system = visibleAsUserApp,
             isSelf = false,
             hasIcon = (directAppInfo != null || guestApkPath.isNotEmpty() || appInfo != null),
             isVirtual = isVirtualProcess,

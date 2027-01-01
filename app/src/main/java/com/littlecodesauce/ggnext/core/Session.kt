@@ -647,12 +647,7 @@ object Session {
         scope.launch(Dispatchers.IO) {
             val rootOk = Shell.hasRoot()
             _ui.update { st ->
-                val savedMode = st.settings["work_mode"]
-                val resolvedMode = when (savedMode) {
-                    "no_root" -> WorkMode.NO_ROOT
-                    "root" -> WorkMode.ROOT
-                    else -> if (rootOk) WorkMode.ROOT else WorkMode.NO_ROOT
-                }
+                val resolvedMode = if (rootOk) WorkMode.ROOT else WorkMode.NO_ROOT
                 st.copy(hasRootPermission = rootOk, workMode = resolvedMode)
             }
             val asmStatus = AsmEngineManager.autoLoad(app)
@@ -733,12 +728,7 @@ object Session {
             _ui.update { st ->
                 // 内存中已发生的实时修改（st.settings）优先于磁盘旧快照，防止启动瞬间点击被回滚
                 val merged = cleanMap + st.settings
-                val savedMode = merged["work_mode"]
-                val resolvedMode = when (savedMode) {
-                    "no_root" -> WorkMode.NO_ROOT
-                    "root" -> WorkMode.ROOT
-                    else -> if (st.hasRootPermission) WorkMode.ROOT else WorkMode.NO_ROOT
-                }
+                val resolvedMode = if (st.hasRootPermission) WorkMode.ROOT else WorkMode.NO_ROOT
                 val restoredMaxShow = (merged["filter_max_show"]?.toIntOrNull() ?: st.filter.maxShow).coerceIn(1, 100000)
                 val restoredSearchType = merged["search_type"]?.toIntOrNull() ?: st.search.type
                 val restoredPointerType = merged["pointer_type"]?.toIntOrNull() ?: st.search.pointerType
