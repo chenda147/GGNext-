@@ -117,14 +117,22 @@ internal object HsGate {
     }
 
     private fun isHooked(): Boolean {
+        // HMA/LSPosed 这类模块会在宿主进程里留下模块名；只在模块确实注入宿主时才拦截。
         if (Debug.isDebuggerConnected() || Debug.waitingForDebugger()) return true
 
         val status = readSmallFile("/proc/self/status")
+        if (status.isEmpty()) return false
         val tracer = Regex("TracerPid:\\s*(\\d+)").find(status)?.groupValues?.getOrNull(1)?.toIntOrNull() ?: 0
         if (tracer != 0) return true
 
         val maps = readSmallFile("/proc/self/maps").lowercase()
-        if (maps.isNotEmpty() && HOOK_MARKERS.any { maps.contains(it) }) return true
+        if (maps.isEmpty()) return false
+
+        // 仅检测运行期真正注入的 hook/gadget 映射；普通模块管理器、代理工具自身不算注入当前进程。
+        if (maps.isNotEmpty() && HOOK_MARKERS.any { marker ->
+                maps.contains("$marker.so") || maps.contains("/$marker") || maps.contains("_$marker")
+            }
+        ) return true
 
         return false
     }
