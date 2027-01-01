@@ -68,7 +68,6 @@ import com.littlecodesauce.ggnext.service.OverlayState
 import com.littlecodesauce.ggnext.ui.ToastBubble
 import com.littlecodesauce.ggnext.ui.components.clickableLongPress
 import com.littlecodesauce.ggnext.ui.components.ggGlassSurface
-import com.littlecodesauce.ggnext.ui.hs.HsHomeScreen
 import com.littlecodesauce.ggnext.ui.hs.HsLoginScreen
 import com.littlecodesauce.ggnext.ui.hs.ScriptPanelScreen
 import com.littlecodesauce.ggnext.ui.theme.DarkMode
@@ -158,6 +157,11 @@ class MainActivity : ComponentActivity() {
                 LaunchedEffect(hs.loggedIn, hs.activationTick) {
                     if (hs.loggedIn) {
                         OverlayManager.start(applicationContext)
+                        Session.setPanelVisible(true)
+                        delay(700)
+                        if (OverlayState.running && OverlayState.panelAttachedToWindow) {
+                            moveTaskToBack(true)
+                        }
                     }
                 }
 
@@ -172,15 +176,8 @@ class MainActivity : ComponentActivity() {
                             }
                         )
                     } else {
-                        HsHomeScreen(
-                            hs = hs,
-                            onOpenPanel = {
-                                Session.setPanelVisible(true)
-                                if (!OverlayState.running) OverlayManager.start(applicationContext)
-                            },
-                            onRestart = { restartScript() },
-                            onChangeKey = { changeCard() }
-                        )
+                        // 登录成功后不插入首页，直接由脚本自己的界面接管。
+                        Box(Modifier.fillMaxSize().background(Rose.Surface))
                     }
 
                     val showInActivityPanel =
@@ -194,11 +191,7 @@ class MainActivity : ComponentActivity() {
                         ScriptPanelScreen(
                             ui = ui,
                             compact = false,
-                            onMinimize = { Session.minimize() },
-                            onStart = { startScript() },
-                            onStop = { LuaScriptEngine.stopScript() },
-                            onRestart = { restartScript() },
-                            onChangeKey = { changeCard() }
+                            onMinimize = { Session.minimize() }
                         )
                     }
 
@@ -226,33 +219,6 @@ class MainActivity : ComponentActivity() {
     private fun loginWithKey(key: String) {
         HsSession.rememberKey(key)
         HsGate.startWithKey(applicationContext, key)
-    }
-
-    private fun startScript() {
-        val hs = HsSession.state.value
-        if (!hs.loggedIn || hs.cardKey.isBlank()) return
-        if (!LuaScriptEngine.isRunning()) {
-            HsGate.startWithKey(applicationContext, hs.cardKey)
-        }
-    }
-
-    private fun restartScript() {
-        val key = HsSession.state.value.cardKey
-        if (key.isBlank()) return
-        lifecycleScope.launch {
-            LuaScriptEngine.stopScript()
-            delay(700)
-            if (!LuaScriptEngine.isRunning()) {
-                HsGate.startWithKey(applicationContext, key)
-            }
-        }
-    }
-
-    private fun changeCard() {
-        LuaScriptEngine.stopScript()
-        OverlayManager.stop(applicationContext)
-        Session.setPanelVisible(false)
-        HsSession.clearLogin()
     }
 
     override fun onResume() {
