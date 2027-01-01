@@ -2,6 +2,10 @@ package com.littlecodesauce.ggnext.ui.hs
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.OpenInFull
+import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -41,13 +45,17 @@ import com.littlecodesauce.ggnext.hs.HsState
 import com.littlecodesauce.ggnext.lua.LuaFloatingOverlayControls
 import com.littlecodesauce.ggnext.lua.LuaOverlayHost
 import com.littlecodesauce.ggnext.lua.LuaScriptEngine
+import com.littlecodesauce.ggnext.ui.components.GgBadge
+import com.littlecodesauce.ggnext.ui.components.GgIconActionButton
 import com.littlecodesauce.ggnext.ui.components.GgInputBox
 import com.littlecodesauce.ggnext.ui.components.GgSurfaceCard
 import com.littlecodesauce.ggnext.ui.components.GgTextField
 import com.littlecodesauce.ggnext.ui.components.Hairline
 import com.littlecodesauce.ggnext.ui.components.RoseButton
+import com.littlecodesauce.ggnext.ui.components.ggGlassSurface
 import com.littlecodesauce.ggnext.ui.sheet.SheetHost
 import com.littlecodesauce.ggnext.ui.theme.GgBorder
+import com.littlecodesauce.ggnext.ui.theme.GgShapes
 import com.littlecodesauce.ggnext.ui.theme.Rose
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -225,59 +233,100 @@ fun ScriptPanelScreen(
                             .fillMaxSize()
                             .padding(8.dp)
                         else -> Modifier
-                            .fillMaxWidth(0.94f)
-                            .fillMaxHeight(0.92f)
+                            .fillMaxWidth(0.90f)
+                            .fillMaxHeight(0.68f)
                     }
                 )
-                .clip(RoundedCornerShape(if (maximized) 0.dp else 24.dp))
-                .background(Rose.Surface)
+                .clip(RoundedCornerShape(if (maximized) 0.dp else 22.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(Rose.Card, Rose.Surface)
+                    )
+                )
                 .border(
                     width = GgBorder.Default,
                     color = if (maximized) Rose.Divider else Rose.Primary.copy(alpha = 0.28f),
-                    shape = RoundedCornerShape(if (maximized) 0.dp else 24.dp)
+                    shape = RoundedCornerShape(if (maximized) 0.dp else 22.dp)
                 )
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
                     Text(
-                        text = "脚本",
+                        text = "幻兽爱合成",
                         color = Rose.Text,
-                        fontSize = 18.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "$targetLabel · 到期 ${formatExpiry(hs.expireAtMs)}",
+                        text = if (lua.running) "脚本运行中 · 到期 ${formatExpiry(hs.expireAtMs)}" else "脚本未运行",
                         color = Rose.TextSecond,
-                        fontSize = 11.sp,
+                        fontSize = 10.5.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                RoseButton(
-                    label = "绑定进程",
-                    modifier = Modifier.height(36.dp),
-                    onClick = {
+                GgIconActionButton(
+                    icon = Icons.Rounded.Remove,
+                    contentDescription = "最小化",
+                    onClick = onMinimize,
+                    tint = Rose.TextSecond,
+                    boxSize = 34.dp,
+                    iconSize = 18.dp
+                )
+                GgIconActionButton(
+                    icon = Icons.Rounded.OpenInFull,
+                    contentDescription = if (maximized) "还原" else "最大化",
+                    onClick = { Session.toggleScriptPanelMaximized() },
+                    tint = Rose.Primary,
+                    boxSize = 34.dp,
+                    iconSize = 18.dp
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .ggGlassSurface(
+                        shape = GgShapes.Md,
+                        baseColor = Rose.CardHigh,
+                        borderColor = Rose.Divider,
+                        borderWidth = GgBorder.Thin
+                    )
+                    .clickable {
                         Session.setScriptPanelMaximized(true)
                         Session.openSheet(Sheet.PROCESS)
                     }
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "进程",
+                    color = Rose.TextDim,
+                    fontSize = 10.5.sp
                 )
-                Spacer(Modifier.width(6.dp))
-                RoseButton(
-                    label = "最小化",
-                    modifier = Modifier.height(36.dp),
-                    onClick = onMinimize
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    text = targetLabel,
+                    color = if (ui.target != null) Rose.Text else Rose.TextSecond,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(Modifier.width(6.dp))
-                RoseButton(
-                    label = if (maximized) "还原" else "最大化",
-                    filled = maximized,
-                    modifier = Modifier.height(36.dp),
-                    onClick = { Session.toggleScriptPanelMaximized() }
+                GgBadge(
+                    text = "绑定",
+                    textColor = Rose.Primary,
+                    fontSize = 10.5f,
+                    horizontalPadding = 7.dp,
+                    verticalPadding = 3.dp
                 )
             }
             Hairline()
@@ -291,15 +340,18 @@ fun ScriptPanelScreen(
                     Text(
                         text = if (lua.running) "脚本运行中" else "脚本未运行",
                         color = Rose.TextDim,
-                        fontSize = 13.sp,
+                        fontSize = 12.sp,
                         modifier = Modifier.align(Alignment.Center)
                     )
                 }
-                LuaOverlayHost()
+                LuaOverlayHost(
+                    modifier = Modifier.fillMaxSize(),
+                    compactChoice = true
+                )
                 LuaFloatingOverlayControls(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(12.dp)
+                        .padding(10.dp)
                 )
             }
         }

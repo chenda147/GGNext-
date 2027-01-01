@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -95,10 +96,16 @@ import kotlin.math.roundToLong
  *   2. 声明式 UI 协议：`ui.show(...)` / `ui.update(...)` 渲染的实时交互面板（后续可直接复用于独立插件页）
  */
 @Composable
-fun LuaOverlayHost(modifier: Modifier = Modifier) {
+fun LuaOverlayHost(modifier: Modifier = Modifier, compactChoice: Boolean = false) {
     val luaState by LuaScriptEngine.state.collectAsState()
     val dialog = luaState.activeDialog
     val uiPanel = luaState.activeUiPanel
+
+    if (dialog is LuaDialogRequest.Choice && compactChoice) {
+        Box(modifier.fillMaxSize()) {
+            LuaCompactChoice(dialog)
+        }
+    }
 
     // 1. 声明式 UI 面板（优先级低于即时弹窗，弹窗可叠加在面板之上）
     GgModalOverlay(
@@ -119,7 +126,7 @@ fun LuaOverlayHost(modifier: Modifier = Modifier) {
 
     // 2. 原版 GG 同步交互弹窗
     GgModalOverlay(
-        visible = dialog != null,
+        visible = dialog != null && !(compactChoice && dialog is LuaDialogRequest.Choice),
         onDismiss = {
             when (dialog) {
                 is LuaDialogRequest.Alert -> LuaScriptEngine.submitDialogResult(dialog.requestId, 0)
@@ -136,7 +143,7 @@ fun LuaOverlayHost(modifier: Modifier = Modifier) {
     ) {
         when (dialog) {
             is LuaDialogRequest.Alert -> LuaAlertDialog(dialog)
-            is LuaDialogRequest.Choice -> LuaChoiceDialog(dialog)
+            is LuaDialogRequest.Choice -> if (!compactChoice) LuaChoiceDialog(dialog)
             is LuaDialogRequest.MultiChoice -> LuaMultiChoiceDialog(dialog)
             is LuaDialogRequest.Prompt -> LuaPromptDialog(dialog)
             is LuaDialogRequest.NetworkConsent -> LuaNetworkConsentDialog(dialog)
@@ -270,6 +277,65 @@ private fun LuaAlertDialog(req: LuaDialogRequest.Alert) {
                     filled = true,
                     modifier = Modifier.weight(1f)
                 ) { LuaScriptEngine.submitDialogResult(req.requestId, 1) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuaCompactChoice(req: LuaDialogRequest.Choice) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 10.dp, vertical = 8.dp)
+    ) {
+        if (!req.message.isNullOrBlank()) {
+            Text(
+                text = req.message,
+                color = Rose.TextDim,
+                fontSize = fsp(10.5f),
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 4.dp, bottom = 6.dp)
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            req.items.forEachIndexed { idx, label ->
+                val selected = idx == req.selectedIndex
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .ggGlassSurface(
+                            shape = GgShapes.Md,
+                            baseColor = if (selected) Rose.ChipSelected else Rose.CardHigh,
+                            borderColor = if (selected) Rose.Primary else Rose.Divider,
+                            borderWidth = if (selected) GgBorder.Emphasis else GgBorder.Thin
+                        )
+                        .clickable { LuaScriptEngine.submitDialogResult(req.requestId, idx) }
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = label,
+                        color = if (selected) Rose.Primary else Rose.Text,
+                        fontSize = fsp(12.8f),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "›",
+                        color = Rose.TextDim,
+                        fontSize = fsp(16f)
+                    )
+                }
             }
         }
     }

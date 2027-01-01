@@ -134,12 +134,12 @@ class FloatingIconService : Service() {
             lp.x = 0
             lp.y = 0
         } else {
-            val width = minOf((dm.widthPixels * 0.94f).toInt(), dp(420))
-            val height = minOf((dm.heightPixels * 0.62f).toInt(), dp(560))
+            val width = minOf((dm.widthPixels * 0.86f).toInt(), dp(340))
+            val height = minOf((dm.heightPixels * 0.50f).toInt(), dp(440))
             lp.width = width
             lp.height = height
             lp.x = ((dm.widthPixels - width) / 2).coerceAtLeast(0)
-            lp.y = (dm.heightPixels * 0.12f).toInt()
+            lp.y = (dm.heightPixels * 0.14f).toInt()
         }
         lp.gravity = Gravity.TOP or Gravity.START
     }
