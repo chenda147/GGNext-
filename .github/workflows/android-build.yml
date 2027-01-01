@@ -8,7 +8,7 @@ on:
       variant:
         description: '构建变体'
         required: false
-        default: 'debug'
+        default: 'release'
         type: choice
         options:
           - debug
@@ -47,7 +47,7 @@ jobs:
 
       - name: 构建 APK
         run: |
-          VARIANT="${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'debug' }}"
+          VARIANT="${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'release' }}"
           CAPITAL="$(printf '%s' "$VARIANT" | sed 's/^./\U&/')"
           echo "构建任务：assemble$CAPITAL"
           set +e
@@ -75,7 +75,7 @@ jobs:
       - name: 收集产物
         run: |
           set -e
-          VARIANT="${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'debug' }}"
+          VARIANT="${{ github.event_name == 'workflow_dispatch' && inputs.variant || 'release' }}"
           mkdir -p apk-out
           found=0
           for f in app/build/outputs/apk/$VARIANT/*.apk; do

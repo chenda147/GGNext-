@@ -774,7 +774,8 @@ object Session {
                 st.copy(
                     settings = merged,
                     settingsLoaded = true,
-                    disclaimerAccepted = merged["disclaimer_v1_accepted"] == "1",
+                    // 卡密流程启动，跳过首次免责声明弹窗，避免遮挡卡密输入框
+                    disclaimerAccepted = true,
                     metrics = buildMetrics(merged),
                     preset = ThemePreset.entries.firstOrNull { p -> p.name == merged["theme_preset"] } ?: st.preset,
                     darkMode = DarkMode.entries.firstOrNull { d -> d.name == merged["dark_mode"] } ?: st.darkMode,

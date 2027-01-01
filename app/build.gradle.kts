@@ -9,6 +9,7 @@ plugins {
 android {
     namespace = "com.littlecodesauce.ggnext"
     compileSdk = 35
+    ndkVersion = "26.3.11579264"
 
     defaultConfig {
         applicationId = "com.littlecodesauce.ggnext"
@@ -19,7 +20,8 @@ android {
         vectorDrawables.useSupportLibrary = true
 
         ndk {
-            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86", "x86_64")
+            // 目标设备为 arm64-v8a，缩减 CI 构建时间与 APK 体积
+            abiFilters += listOf("arm64-v8a")
         }
         externalNativeBuild {
             cmake {
@@ -80,7 +82,6 @@ android {
         }
         debug {
             isMinifyEnabled = false
-            applicationIdSuffix = ".debug"
         }
     }
     compileOptions {

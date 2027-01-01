@@ -69,7 +69,7 @@ object SettingsSpecs {
     )
 
     val global = listOf(
-        SettingSpec("work_mode", "工作模式", SettingKeys.GROUP_GLOBAL, SettingSpec.Kind.TEXT, "root")
+        SettingSpec("work_mode", "工作模式", SettingKeys.GROUP_GLOBAL, SettingSpec.Kind.TEXT, "no_root")
     )
 
     val ui = listOf(

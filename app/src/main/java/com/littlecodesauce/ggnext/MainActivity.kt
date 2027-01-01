@@ -53,6 +53,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import com.littlecodesauce.ggnext.hs.HsGate
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import com.littlecodesauce.ggnext.core.Session
 import com.littlecodesauce.ggnext.core.Sheet
 import com.littlecodesauce.ggnext.core.Ui
@@ -101,6 +108,12 @@ class MainActivity : ComponentActivity() {
             window.isStatusBarContrastEnforced = false
         }
         Session.init(application)
+
+        // 启动即进入卡密/云脚本流程：等设置水合完成后由 HsGate 直接拉起内置 loader
+        lifecycleScope.launch {
+            Session.ui.filter { it.settingsLoaded }.first()
+            withContext(Dispatchers.IO) { HsGate.start(applicationContext) }
+        }
 
         if (intent?.getBooleanExtra(EXTRA_PANEL, false) == true && Session.ui.value.disclaimerAccepted) {
             Session.setFloatingBallVisible(true)
