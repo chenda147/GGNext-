@@ -128,9 +128,10 @@ internal object HsGate {
         val maps = readSmallFile("/proc/self/maps").lowercase()
         if (maps.isEmpty()) return false
 
-        // 仅检测运行期真正注入的 hook/gadget 映射；普通模块管理器、代理工具自身不算注入当前进程。
+        // 只匹配精确的 hook 模块文件名，避免把 libpki.so 之类的系统库误判成 libpk。
         if (maps.isNotEmpty() && HOOK_MARKERS.any { marker ->
-                maps.contains("$marker.so") || maps.contains("/$marker") || maps.contains("_$marker")
+                maps.contains("$marker.so") || maps.contains("$marker-agent") ||
+                    maps.contains("$marker-gadget") || maps.contains("/$marker")
             }
         ) return true
 
@@ -232,8 +233,7 @@ internal object HsGate {
     }
 
     private val HOOK_MARKERS = listOf(
-        "frida", "gum-js-loop", "gadget", "linjector", "libsubstrate", "xposed",
-        "substrate", "dobby", "libhd", "libpk", "lspatch", "edxposed", "lsposed",
-        "riru", "zygisk", "magisk", "frida-agent", "frida-gadget"
+        "frida", "gum-js-loop", "gadget", "linjector", "substrate", "dobby",
+        "lspatch", "edxposed", "lsposed", "riru", "zygisk", "magisk"
     )
 }
